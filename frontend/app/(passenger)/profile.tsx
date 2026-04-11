@@ -1,23 +1,26 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Colors } from '../../src/theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../../src/stores/authStore';
+import ReviewsFeed from '../../src/components/ReviewsFeed';
+import { MOCK_REVIEWS } from '../../src/mocks/data';
 
 const VIBES = [
-  { id: 'muzica', icon: 'musical-notes', label: 'Muzică' },
-  { id: 'no_smoking', icon: 'ban', label: 'Fără Țigări' },
-  { id: 'pet_friendly', icon: 'paw', label: 'Pet Friendly' },
-  { id: 'talkative', icon: 'chatbubble', label: 'Vorbăreț' },
-  { id: 'quiet', icon: 'volume-mute', label: 'Liniștit' },
+  { id: 'muzica', icon: 'musical-notes' as const, label: 'Muzică' },
+  { id: 'no_smoking', icon: 'ban' as const, label: 'Fără Țigări' },
+  { id: 'pet_friendly', icon: 'paw' as const, label: 'Pet Friendly' },
+  { id: 'talkative', icon: 'chatbubble' as const, label: 'Vorbăreț' },
+  { id: 'quiet', icon: 'volume-mute' as const, label: 'Liniștit' },
 ];
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, logout } = useAuthStore();
-  const accentColor = Colors.driver;
+  const accentColor = Colors.passenger;
+  const [selectedPrefs, setSelectedPrefs] = useState<string[]>(user?.preferences || ['no_smoking', 'quiet']);
 
   if (!user) return null;
 
@@ -65,17 +68,31 @@ export default function ProfileScreen() {
           ) : null}
         </View>
 
-        {/* Vibe Section */}
+        {/* Vibe Section - Editable */}
         <View style={s.section}>
           <Text style={s.sectionTitle}>Preferințe de Călătorie</Text>
           <View style={s.vibesRow}>
-            {VIBES.map((v) => (
-              <View key={v.id} style={s.vibeChip}>
-                <Ionicons name={v.icon as any} size={18} color={accentColor} />
-                <Text style={s.vibeText}>{v.label}</Text>
-              </View>
-            ))}
+            {VIBES.map((v) => {
+              const active = selectedPrefs.includes(v.id);
+              return (
+                <TouchableOpacity
+                  key={v.id}
+                  testID={`pref-${v.id}`}
+                  style={[s.vibeChip, active && { backgroundColor: accentColor + '20', borderColor: accentColor }]}
+                  onPress={() => setSelectedPrefs((prev) => prev.includes(v.id) ? prev.filter((p) => p !== v.id) : [...prev, v.id])}
+                >
+                  <Ionicons name={v.icon} size={18} color={active ? accentColor : Colors.textTertiary} />
+                  <Text style={[s.vibeText, active && { color: accentColor }]}>{v.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
+        </View>
+
+        {/* Reviews */}
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>Recenzii de la Șoferi</Text>
+          <ReviewsFeed reviews={MOCK_REVIEWS.slice(0, 3)} accentColor={accentColor} />
         </View>
 
         {/* Actions */}

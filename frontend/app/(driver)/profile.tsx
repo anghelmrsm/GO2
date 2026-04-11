@@ -1,25 +1,66 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Colors } from '../../src/theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../../src/stores/authStore';
+import VehicleCard, { Vehicle } from '../../src/components/VehicleCard';
+import ReviewsFeed from '../../src/components/ReviewsFeed';
+import { MOCK_VEHICLES, MOCK_REVIEWS } from '../../src/mocks/data';
 
 const VIBES = [
-  { id: 'muzica', icon: 'musical-notes', label: 'Muzică' },
-  { id: 'no_smoking', icon: 'ban', label: 'Fără Țigări' },
-  { id: 'pet_friendly', icon: 'paw', label: 'Pet Friendly' },
-  { id: 'talkative', icon: 'chatbubble', label: 'Vorbăreț' },
-  { id: 'quiet', icon: 'volume-mute', label: 'Liniștit' },
+  { id: 'muzica', icon: 'musical-notes' as const, label: 'Muzică' },
+  { id: 'no_smoking', icon: 'ban' as const, label: 'Fără Țigări' },
+  { id: 'pet_friendly', icon: 'paw' as const, label: 'Pet Friendly' },
+  { id: 'talkative', icon: 'chatbubble' as const, label: 'Vorbăreț' },
+  { id: 'quiet', icon: 'volume-mute' as const, label: 'Liniștit' },
 ];
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { user, logout } = useAuthStore();
+  const { user, logout, updateUser } = useAuthStore();
   const accentColor = Colors.driver;
+  const [vehicles, setVehicles] = useState<Vehicle[]>(MOCK_VEHICLES);
+  const [showAddVehicle, setShowAddVehicle] = useState(false);
+  const [newModel, setNewModel] = useState('');
+  const [newPlate, setNewPlate] = useState('');
+  const [selectedPrefs, setSelectedPrefs] = useState<string[]>(user?.preferences || ['muzica', 'no_smoking']);
 
   if (!user) return null;
+
+  const togglePref = (id: string) => {
+    setSelectedPrefs((prev) => {
+      const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id];
+      updateUser({ preferences: next });
+      return next;
+    });
+  };
+
+  const addVehicle = () => {
+    if (!newModel.trim() || !newPlate.trim()) {
+      Alert.alert('Eroare', 'Completează modelul și numărul de înmatriculare');
+      return;
+    }
+    const v: Vehicle = {
+      id: `v-${Date.now()}`,
+      model: newModel.trim(),
+      color: '#FFFFFF',
+      licensePlate: newPlate.trim().toUpperCase(),
+      seats: 4,
+    };
+    setVehicles((prev) => [...prev, v]);
+    setNewModel('');
+    setNewPlate('');
+    setShowAddVehicle(false);
+  };
+
+  const deleteVehicle = (id: string) => {
+    Alert.alert('Șterge mașina', 'Ești sigur?', [
+      { text: 'Anulează', style: 'cancel' },
+      { text: 'Șterge', style: 'destructive', onPress: () => setVehicles((prev) => prev.filter((v) => v.id !== id)) },
+    ]);
+  };
 
   return (
     <SafeAreaView style={s.container}>
@@ -65,17 +106,71 @@ export default function ProfileScreen() {
           ) : null}
         </View>
 
-        {/* Vibe Section */}
+        {/* Vehicles Section */}
+        <View style={s.section}>
+          <View style={s.sectionHeader}>
+            <Text style={s.sectionTitle}>Mașinile Mele</Text>
+            <TouchableOpacity testID="add-vehicle-btn" onPress={() => setShowAddVehicle(!showAddVehicle)}>
+              <Ionicons name={showAddVehicle ? 'close-circle' : 'add-circle'} size={24} color={accentColor} />
+            </TouchableOpacity>
+          </View>
+          {vehicles.map((v) => (
+            <VehicleCard key={v.id} vehicle={v} onDelete={deleteVehicle} accentColor={accentColor} />
+          ))}
+          {showAddVehicle && (
+            <View style={s.addVehicleForm}>
+              <TextInput
+                testID="new-vehicle-model"
+                style={s.formInput}
+                placeholder="Model (ex: Dacia Logan)"
+                placeholderTextColor={Colors.textTertiary}
+                value={newModel}
+                onChangeText={setNewModel}
+              />
+              <TextInput
+                testID="new-vehicle-plate"
+                style={s.formInput}
+                placeholder="Nr. înmatriculare (ex: B 123 ABC)"
+                placeholderTextColor={Colors.textTertiary}
+                value={newPlate}
+                onChangeText={setNewPlate}
+                autoCapitalize="characters"
+              />
+              <TouchableOpacity testID="save-vehicle-btn" style={[s.saveBtn, { backgroundColor: accentColor }]} onPress={addVehicle}>
+                <Text style={s.saveBtnText}>Adaugă Mașina</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          {vehicles.length === 0 && !showAddVehicle && (
+            <Text style={s.emptyVehicles}>Adaugă prima ta mașină</Text>
+          )}
+        </View>
+
+        {/* Preferences - Editable */}
         <View style={s.section}>
           <Text style={s.sectionTitle}>Preferințe de Călătorie</Text>
           <View style={s.vibesRow}>
-            {VIBES.map((v) => (
-              <View key={v.id} style={s.vibeChip}>
-                <Ionicons name={v.icon as any} size={18} color={accentColor} />
-                <Text style={s.vibeText}>{v.label}</Text>
-              </View>
-            ))}
+            {VIBES.map((v) => {
+              const active = selectedPrefs.includes(v.id);
+              return (
+                <TouchableOpacity
+                  key={v.id}
+                  testID={`pref-${v.id}`}
+                  style={[s.vibeChip, active && { backgroundColor: accentColor + '20', borderColor: accentColor }]}
+                  onPress={() => togglePref(v.id)}
+                >
+                  <Ionicons name={v.icon} size={18} color={active ? accentColor : Colors.textTertiary} />
+                  <Text style={[s.vibeText, active && { color: accentColor }]}>{v.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
+        </View>
+
+        {/* Reviews */}
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>Recenzii</Text>
+          <ReviewsFeed reviews={MOCK_REVIEWS} accentColor={accentColor} />
         </View>
 
         {/* Actions */}
@@ -141,4 +236,14 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.glassEdge, marginBottom: 8,
   },
   menuText: { flex: 1, fontSize: 15, fontWeight: '600', color: Colors.textSecondary },
+
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  addVehicleForm: { gap: 10, marginTop: 10 },
+  formInput: {
+    backgroundColor: Colors.cardBg, borderRadius: 14, borderWidth: 1, borderColor: Colors.glassEdge,
+    paddingHorizontal: 14, height: 48, color: Colors.textPrimary, fontSize: 15,
+  },
+  saveBtn: { height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
+  saveBtnText: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
+  emptyVehicles: { fontSize: 13, color: Colors.textTertiary, fontStyle: 'italic' },
 });
