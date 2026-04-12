@@ -115,7 +115,7 @@ export default function ProfileScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.trueBlack },
-  scroll: { paddingHorizontal: 20, paddingBottom: 32 },
+  scroll: { paddingHorizontal: 20, paddingBottom: 110 },
   title: { fontSize: 28, fontWeight: '800', color: Colors.textPrimary, letterSpacing: -1, paddingTop: 16, marginBottom: 24 },
 
   profileHeader: { alignItems: 'center', marginBottom: 24 },

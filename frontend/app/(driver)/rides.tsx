@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.trueBlack },
   title: { fontSize: 28, fontWeight: '800', color: Colors.textPrimary, letterSpacing: -1, paddingHorizontal: 20, paddingTop: 16, marginBottom: 12 },
   content: { flex: 1 },
-  list: { paddingHorizontal: 20, paddingBottom: 20 },
+  list: { paddingHorizontal: 20, paddingBottom: 100 },
 
   // Tabs
   tabBar: { flexDirection: 'row', paddingHorizontal: 20, gap: 8, marginBottom: 16 },

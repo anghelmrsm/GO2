@@ -113,10 +113,18 @@ export default function PublishRideScreen() {
     return coords;
   }, [departureCoord, destinationCoord, intermediateStops]);
 
-  // Package prices
-  const pkgPriceS = useMemo(() => calculatePackagePrice('S', distanceKm), [distanceKm]);
-  const pkgPriceM = useMemo(() => calculatePackagePrice('M', distanceKm), [distanceKm]);
-  const pkgPriceL = useMemo(() => calculatePackagePrice('L', distanceKm), [distanceKm]);
+  // Package prices — editable by driver, seeded from recommended
+  const recPkgS = useMemo(() => calculatePackagePrice('S', distanceKm), [distanceKm]);
+  const recPkgM = useMemo(() => calculatePackagePrice('M', distanceKm), [distanceKm]);
+  const recPkgL = useMemo(() => calculatePackagePrice('L', distanceKm), [distanceKm]);
+  const [pkgPriceS, setPkgPriceS] = useState(recPkgS);
+  const [pkgPriceM, setPkgPriceM] = useState(recPkgM);
+  const [pkgPriceL, setPkgPriceL] = useState(recPkgL);
+
+  // Re-seed when recommended changes
+  React.useEffect(() => { setPkgPriceS(recPkgS); }, [recPkgS]);
+  React.useEffect(() => { setPkgPriceM(recPkgM); }, [recPkgM]);
+  React.useEffect(() => { setPkgPriceL(recPkgL); }, [recPkgL]);
 
   const togglePref = (id: string) => {
     setSelectedPrefs((prev) =>
@@ -336,23 +344,52 @@ export default function PublishRideScreen() {
           />
         </View>
 
-        {/* Package Tariffs */}
+        {/* Package Tariffs — editable */}
         {acceptPackages && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Tarife Pachete</Text>
             <View style={styles.packageTariffs}>
               {[
-                { size: 'S', label: 'Mic', price: pkgPriceS, desc: 'Chei, plicuri' },
-                { size: 'M', label: 'Mediu', price: pkgPriceM, desc: 'Cutie pantofi, laptop' },
-                { size: 'L', label: 'Mare', price: pkgPriceL, desc: 'Valiză, troller' },
-              ].map((pkg) => (
-                <View key={pkg.size} style={styles.tariffCard}>
-                  <Text style={styles.tariffSize}>{pkg.size}</Text>
-                  <Text style={styles.tariffLabel}>{pkg.label}</Text>
-                  <Text style={styles.tariffPrice}>{pkg.price} RON</Text>
-                  <Text style={styles.tariffDesc}>{pkg.desc}</Text>
-                </View>
-              ))}
+                { size: 'S', label: 'Mic', price: pkgPriceS, setPrice: setPkgPriceS, rec: recPkgS, desc: 'Chei, plicuri' },
+                { size: 'M', label: 'Mediu', price: pkgPriceM, setPrice: setPkgPriceM, rec: recPkgM, desc: 'Cutie pantofi, laptop' },
+                { size: 'L', label: 'Mare', price: pkgPriceL, setPrice: setPkgPriceL, rec: recPkgL, desc: 'Valiză, troller' },
+              ].map((pkg) => {
+                const minPrice = 5;
+                const maxPrice = Math.max(pkg.rec + 15, 20);
+                const atMin = pkg.price <= minPrice;
+                const atMax = pkg.price >= maxPrice;
+                return (
+                  <View key={pkg.size} style={styles.tariffCard}>
+                    <View style={styles.tariffLeft}>
+                      <Text style={styles.tariffSize}>{pkg.size}</Text>
+                      <View>
+                        <Text style={styles.tariffLabel}>{pkg.label}</Text>
+                        <Text style={styles.tariffDesc}>{pkg.desc}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.tariffRight}>
+                      <TouchableOpacity
+                        testID={`pkg-${pkg.size}-minus`}
+                        style={[styles.tariffBtn, atMin && styles.tariffBtnDisabled]}
+                        onPress={() => pkg.setPrice((p: number) => Math.max(minPrice, p - 5))}
+                        disabled={atMin}
+                      >
+                        <Ionicons name="remove" size={16} color={atMin ? Colors.textTertiary : Colors.textPrimary} />
+                      </TouchableOpacity>
+                      <Text style={styles.tariffPrice}>{pkg.price} RON</Text>
+                      <TouchableOpacity
+                        testID={`pkg-${pkg.size}-plus`}
+                        style={[styles.tariffBtn, atMax && styles.tariffBtnDisabled]}
+                        onPress={() => pkg.setPrice((p: number) => Math.min(maxPrice, p + 5))}
+                        disabled={atMax}
+                      >
+                        <Ionicons name="add" size={16} color={atMax ? Colors.textTertiary : Colors.textPrimary} />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.tariffRec}>recomandat: {pkg.rec} RON  (min {minPrice} / max {maxPrice})</Text>
+                  </View>
+                );
+              })}
             </View>
           </View>
         )}
@@ -462,16 +499,24 @@ const styles = StyleSheet.create({
   toggleLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   toggleLabel: { fontSize: 16, fontWeight: '600', color: Colors.textPrimary },
 
-  packageTariffs: { flexDirection: 'row', gap: 10 },
+  packageTariffs: { gap: 10 },
   tariffCard: {
-    flex: 1, alignItems: 'center', gap: 4,
+    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap',
     backgroundColor: 'rgba(28,28,30,0.8)', borderRadius: 16, padding: 14,
-    borderWidth: 1, borderColor: Colors.senderGlow,
+    borderWidth: 1, borderColor: Colors.senderGlow, gap: 8,
   },
-  tariffSize: { fontSize: 20, fontWeight: '900', color: Colors.sender },
-  tariffLabel: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
-  tariffPrice: { fontSize: 15, fontWeight: '800', color: Colors.sender },
-  tariffDesc: { fontSize: 9, color: Colors.textTertiary, textAlign: 'center' },
+  tariffLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  tariffSize: { fontSize: 22, fontWeight: '900', color: Colors.sender, width: 30 },
+  tariffLabel: { fontSize: 14, fontWeight: '600', color: Colors.textSecondary },
+  tariffRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tariffBtn: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: Colors.border, justifyContent: 'center', alignItems: 'center',
+  },
+  tariffBtnDisabled: { opacity: 0.35 },
+  tariffPrice: { fontSize: 16, fontWeight: '800', color: Colors.sender, minWidth: 60, textAlign: 'center' },
+  tariffRec: { fontSize: 10, color: Colors.textTertiary, fontStyle: 'italic', width: '100%' },
+  tariffDesc: { fontSize: 10, color: Colors.textTertiary },
 
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -485,7 +530,7 @@ const styles = StyleSheet.create({
   publishBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 8, backgroundColor: Colors.driver, height: 56, borderRadius: 28,
-    marginTop: 8,
+    marginTop: 8, marginBottom: 100,
   },
   publishBtnDisabled: { opacity: 0.6 },
   publishBtnText: { fontSize: 17, fontWeight: '700', color: Colors.textPrimary },

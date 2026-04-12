@@ -104,7 +104,7 @@ export default function PassengerMessagesScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.trueBlack },
   title: { fontSize: 28, fontWeight: '800', color: Colors.textPrimary, letterSpacing: -1, paddingHorizontal: 20, paddingTop: 16, marginBottom: 16 },
-  list: { paddingHorizontal: 20, paddingBottom: 20 },
+  list: { paddingHorizontal: 20, paddingBottom: 100 },
   convCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: Colors.cardBg, borderRadius: 16, padding: 14,
